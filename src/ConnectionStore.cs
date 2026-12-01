@@ -159,6 +159,47 @@ namespace PrecisionVnc
         }
     }
 
+    // Simple app-wide preferences in %APPDATA%\PrecisionVnc\settings.txt (key=value lines).
+    static class AppSettings
+    {
+        static string FilePath { get { return Path.Combine(ConnectionStore.SettingsDir, "settings.txt"); } }
+
+        static Dictionary<string, string> Read()
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (File.Exists(FilePath))
+                    foreach (string line in File.ReadAllLines(FilePath))
+                    {
+                        int i = line.IndexOf('=');
+                        if (i > 0) d[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                    }
+            }
+            catch { }
+            return d;
+        }
+
+        public static int GetInt(string key, int defaultValue)
+        {
+            string v; int n;
+            return Read().TryGetValue(key, out v) && int.TryParse(v, out n) ? n : defaultValue;
+        }
+
+        public static void Set(string key, string value)
+        {
+            try
+            {
+                var d = Read();
+                d[key] = value;
+                var lines = new List<string>();
+                foreach (var kv in d) lines.Add(kv.Key + "=" + kv.Value);
+                Directory.CreateDirectory(ConnectionStore.SettingsDir);
+                File.WriteAllLines(FilePath, lines.ToArray());
+            }
+            catch { }
+        }
+    }
     class SaveConnectionDialog : Form
     {
         readonly TextBox nameBox = new TextBox();

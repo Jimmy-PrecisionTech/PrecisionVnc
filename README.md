@@ -52,7 +52,8 @@ The zip's README.txt explains this as its first step.
 - RFB 3.3 / 3.7 / 3.8, no-auth, classic VNC password, and **macOS Screen Sharing** login
   (Apple Remote Desktop auth: enter your Mac username and password)
 - Encodings: ZRLE (zlib compressed, preferred), CopyRect, Hextile, RRE, Raw, plus local cursor shape and desktop resize
-- Mouse (including wheel), full keyboard with international layouts, AltGr and dead keys;
+- Mouse with vertical and horizontal scrolling; **View → Scroll Speed** (1×/2×/3×/5×, default 3×) sets scroll clicks per wheel notch
+- Full keyboard with international layouts, AltGr and dead keys;
   the Windows keys are sent to the remote machine while the viewer has focus
 - Clipboard sync both ways (text, Latin-1, as the RFB protocol defines)
 - Scale-to-window (keeps aspect ratio) or 1:1 with scrollbars, full screen, view-only mode
@@ -66,7 +67,7 @@ You can also pass a saved name on the command line: `PrecisionVnc.bat "Mac Studi
 
 **Help → About** (also in the F8 menu and on the Connect window) shows the version and links to [precisiontech.se](https://precisiontech.se/).
 
-Settings live in `%APPDATA%\PrecisionVnc`: `connections.xml` (saved connections) and `history.txt` (recent addresses).
+Settings live in `%APPDATA%\PrecisionVnc`: `connections.xml` (saved connections), `history.txt` (recent addresses) and `settings.txt` (preferences such as scroll speed).
 
 ## Limitations
 

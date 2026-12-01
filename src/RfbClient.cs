@@ -253,11 +253,14 @@ namespace PrecisionVnc
             thread.IsBackground = true;
             thread.Name = "RFB receive";
             thread.Start();
+            lastUpdateTicks = Environment.TickCount;
+            watchdog = new System.Threading.Timer(WatchdogTick, null, 1000, 500);
         }
 
         public void Dispose()
         {
             closing = true;
+            if (watchdog != null) watchdog.Dispose();
             try { if (tcp != null) tcp.Close(); } catch { }
             if (thread != null && thread != Thread.CurrentThread) thread.Join(2000);
             lock (FbLock)
@@ -365,7 +368,25 @@ namespace PrecisionVnc
             StatUpdates++;
             StatUpdateMs += sw.Elapsed.TotalMilliseconds;
             if (!dirty.IsEmpty && FramebufferUpdated != null) FramebufferUpdated(dirty);
-            if (resized) SendUpdateRequest(false); // new size: request the whole screen
+            // Always request again after the update too: some servers (macOS Screen Sharing) may ignore the
+            // early request above if it arrives while they are still sending, which would freeze the screen.
+            // Duplicate requests are harmless; the server merges them.
+            Send(UpdateRequestBytes(!resized)); // after a resize: request the whole screen
+            lastUpdateTicks = Environment.TickCount;
+        }
+
+        // Safety net: if no update has arrived for a while, ask again, so a lost request can't freeze the screen.
+        System.Threading.Timer watchdog;
+        volatile int lastUpdateTicks;
+
+        void WatchdogTick(object state)
+        {
+            if (closing) return;
+            if (unchecked(Environment.TickCount - lastUpdateTicks) > 1500)
+            {
+                Send(UpdateRequestBytes(true));
+                lastUpdateTicks = Environment.TickCount; // at most one extra request per interval
+            }
         }
 
         // Pass-through stream that counts bytes read from the network.
@@ -812,14 +833,19 @@ namespace PrecisionVnc
             SendRaw(b);
         }
 
-        void SendUpdateRequest(bool incremental)
+        byte[] UpdateRequestBytes(bool incremental)
         {
             byte[] b = new byte[10];
             b[0] = 3;
             b[1] = (byte)(incremental ? 1 : 0);
             PutU16(b, 6, width);
             PutU16(b, 8, height);
-            SendRaw(b);
+            return b;
+        }
+
+        void SendUpdateRequest(bool incremental)
+        {
+            SendRaw(UpdateRequestBytes(incremental));
         }
 
         public void RequestFullUpdate()

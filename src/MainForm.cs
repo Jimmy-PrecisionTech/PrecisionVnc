@@ -50,6 +50,7 @@ namespace PrecisionVnc
 
             view = new VncView(client);
             view.ViewOnly = opts.ViewOnly;
+            view.ScrollSpeed = Math.Max(1, Math.Min(10, AppSettings.GetInt("scrollSpeed", 3)));
             view.MenuKeyPressed += () => popup.Show(Cursor.Position);
             view.FullScreenKeyPressed += () => SetFullScreen(!fullScreen);
             view.MouseMove += (s, e) => { if (fullScreen && !fsBar.Visible && PointToClient(Cursor.Position).Y <= 1) ShowBar(0); };
@@ -115,6 +116,27 @@ namespace PrecisionVnc
             fullItems.Add(full);
             items.Add(full);
             items.Add(scale);
+
+            var speed = new ToolStripMenuItem("Scroll S&peed");
+            foreach (int n in new[] { 1, 2, 3, 5 })
+            {
+                int clicks = n;
+                var it = Item(n + "×" + (n == 3 ? " (default)" : ""), () => SetScrollSpeed(clicks));
+                it.Tag = clicks;
+                it.Checked = view.ScrollSpeed == clicks;
+                speed.DropDownItems.Add(it);
+                scrollItems.Add(it);
+            }
+            items.Add(speed);
+        }
+
+        readonly List<ToolStripMenuItem> scrollItems = new List<ToolStripMenuItem>();
+
+        void SetScrollSpeed(int clicks)
+        {
+            view.ScrollSpeed = clicks;
+            AppSettings.Set("scrollSpeed", clicks.ToString());
+            foreach (var it in scrollItems) it.Checked = (int)it.Tag == clicks;
         }
 
         void AddActionItems(ToolStripItemCollection items, bool includeF8)

@@ -159,14 +159,34 @@ namespace PrecisionVnc
             SendMouse(e.Location);
         }
 
+        // Scroll clicks sent per wheel notch. VNC has no scroll message, only "scroll button" clicks,
+        // and the remote side turns each click into a small step, so 1 click/notch feels slow.
+        public int ScrollSpeed = 3;
+        int wheelRemainder, hwheelRemainder;
+
         protected override void OnMouseWheel(MouseEventArgs e)
         {
+            var he = e as HandledMouseEventArgs;
+            if (he != null) he.Handled = true; // don't also scroll the local scrollbars
             base.OnMouseWheel(e);
-            if (ViewOnly) return;
-            Point f = ToFb(e.Location);
-            int bit = e.Delta > 0 ? 8 : 16;
-            int clicks = Math.Max(1, Math.Abs(e.Delta) / 120);
-            for (int i = 0; i < clicks; i++)
+            // Wheel up = button 4 (mask 8), down = button 5 (mask 16).
+            SendScroll(e.Location, e.Delta, ref wheelRemainder, 8, 16);
+        }
+
+        // Accumulates wheel deltas (120 = one notch; smooth-scrolling wheels and touchpads send smaller steps)
+        // and sends whole scroll-button clicks.
+        void SendScroll(Point location, int delta, ref int remainder, int positiveBit, int negativeBit)
+        {
+            if (ViewOnly || delta == 0) return;
+            if (Math.Sign(delta) != Math.Sign(remainder)) remainder = 0; // direction changed
+            remainder += delta * Math.Max(1, ScrollSpeed);
+            int clicks = remainder / 120;
+            remainder -= clicks * 120;
+            if (clicks == 0) return;
+            int bit = clicks > 0 ? positiveBit : negativeBit;
+            int n = Math.Min(Math.Abs(clicks), 50);
+            Point f = ToFb(location);
+            for (int i = 0; i < n; i++)
             {
                 client.SendPointer(buttons | bit, f.X, f.Y);
                 client.SendPointer(buttons, f.X, f.Y);
@@ -201,6 +221,15 @@ namespace PrecisionVnc
                 case WM_DEADCHAR:
                 case WM_SYSDEADCHAR:
                     return;
+                case 0x020E: // WM_MOUSEHWHEEL: tilt wheel / touchpad sideways scroll
+                {
+                    int delta = (short)((m.WParam.ToInt64() >> 16) & 0xFFFF);
+                    Point p = PointToClient(new Point((short)(m.LParam.ToInt64() & 0xFFFF), (short)((m.LParam.ToInt64() >> 16) & 0xFFFF)));
+                    // Right = button 7 (mask 64), left = button 6 (mask 32).
+                    SendScroll(p, delta, ref hwheelRemainder, 64, 32);
+                    m.Result = new IntPtr(1);
+                    return;
+                }
             }
             base.WndProc(ref m);
         }
