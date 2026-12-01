@@ -24,6 +24,7 @@ namespace PrecisionVnc
 
         public bool ViewOnly { get; set; }
         public event Action MenuKeyPressed;
+        public event Action FullScreenKeyPressed;
 
         public VncView(RfbClient client)
         {
@@ -211,6 +212,12 @@ namespace PrecisionVnc
                 if (down && MenuKeyPressed != null) MenuKeyPressed();
                 return;
             }
+            // Ctrl+Alt+Enter toggles full screen locally (the Enter key is not sent to the remote computer).
+            if (vk == 0x0D && down && (GetKeyState(VK_CONTROL) & 0x8000) != 0 && (GetKeyState(VK_MENU) & 0x8000) != 0)
+            {
+                if (FullScreenKeyPressed != null) FullScreenKeyPressed();
+                return;
+            }
             if (ViewOnly) return;
 
             int id = vk | (ext ? 0x100 : 0);
@@ -339,6 +346,7 @@ namespace PrecisionVnc
 
         [DllImport("user32.dll")] static extern bool PeekMessage(out MSG msg, IntPtr hWnd, uint min, uint max, uint remove);
         [DllImport("user32.dll")] static extern int GetMessageTime();
+        [DllImport("user32.dll")] static extern short GetKeyState(int vk);
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, LowLevelKeyboardProc fn, IntPtr hMod, uint threadId);

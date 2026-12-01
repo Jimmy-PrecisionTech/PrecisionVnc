@@ -46,6 +46,8 @@ namespace PrecisionVnc
             view = new VncView(client);
             view.ViewOnly = opts.ViewOnly;
             view.MenuKeyPressed += () => popup.Show(Cursor.Position);
+            view.FullScreenKeyPressed += () => SetFullScreen(!fullScreen);
+            view.MouseMove += (s, e) => { if (fullScreen && !fsBar.Visible && PointToClient(Cursor.Position).Y <= 1) ShowBar(0); };
 
             panel = new ScrollPanel();
             panel.Dock = DockStyle.Fill;
@@ -103,6 +105,7 @@ namespace PrecisionVnc
         {
             var scale = Item("&Scale to Window", () => SetScaled(!view.Scaled));
             var full = Item("&Full Screen", () => SetFullScreen(!fullScreen));
+            full.ShortcutKeyDisplayString = "Ctrl+Alt+Enter";
             scaleItems.Add(scale);
             fullItems.Add(full);
             items.Add(full);
@@ -203,7 +206,98 @@ namespace PrecisionVnc
             }
             ResumeLayout();
             foreach (var it in fullItems) it.Checked = on;
+            if (on) ShowBar(4000); // show the bar briefly so the way out is visible
+            else HideBar();
             view.Focus();
+        }
+
+        // ---------------------------------------------------------------- full-screen bar
+
+        // Drop-down bar at the top centre in full screen: appears for a few seconds on entering
+        // full screen and whenever the mouse touches the top edge of the screen.
+        Panel fsBar;
+        Label fsBarTitle;
+        Timer fsBarTimer;
+        DateTime fsBarHoldUntil;
+
+        void CreateBar()
+        {
+            fsBar = new Panel();
+            fsBar.Visible = false;
+            fsBar.AutoSize = true;
+            fsBar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            fsBar.BackColor = Color.FromArgb(32, 36, 44);
+            fsBar.Padding = new Padding(10, 4, 6, 6);
+
+            var flow = new FlowLayoutPanel();
+            flow.AutoSize = true;
+            flow.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            flow.WrapContents = false;
+            flow.BackColor = fsBar.BackColor;
+            flow.Margin = Padding.Empty;
+
+            fsBarTitle = new Label();
+            fsBarTitle.AutoSize = true;
+            fsBarTitle.ForeColor = Color.White;
+            fsBarTitle.Font = new Font(SystemFonts.MessageBoxFont, FontStyle.Bold);
+            fsBarTitle.Margin = new Padding(0, 8, 16, 0);
+            flow.Controls.Add(fsBarTitle);
+
+            flow.Controls.Add(BarButton("Exit full screen  (Ctrl+Alt+Enter)", () => SetFullScreen(false)));
+            Button menuButton = null;
+            menuButton = BarButton("Menu  (F8)", () => popup.Show(menuButton, new Point(0, menuButton.Height)));
+            flow.Controls.Add(menuButton);
+            flow.Controls.Add(BarButton("Disconnect", () => { ReturnToConnectDialog = true; Close(); }));
+
+            fsBar.Controls.Add(flow);
+            Controls.Add(fsBar);
+            popup.Closed += (s, e) => { if (fullScreen) view.Focus(); };
+
+            fsBarTimer = new Timer();
+            fsBarTimer.Interval = 250;
+            fsBarTimer.Tick += (s, e) =>
+            {
+                if (!fullScreen) { HideBar(); return; }
+                if (DateTime.Now < fsBarHoldUntil || popup.Visible) return;
+                Rectangle keep = fsBar.Bounds;
+                keep.Inflate(40, 40);
+                if (!keep.Contains(PointToClient(Cursor.Position))) HideBar();
+            };
+        }
+
+        Button BarButton(string text, Action action)
+        {
+            var b = new Button();
+            b.Text = text;
+            b.AutoSize = true;
+            b.FlatStyle = FlatStyle.Flat;
+            b.FlatAppearance.BorderColor = Color.FromArgb(90, 96, 110);
+            b.ForeColor = Color.White;
+            b.BackColor = Color.FromArgb(52, 58, 70);
+            b.TabStop = false;
+            b.Margin = new Padding(4, 2, 4, 0);
+            b.Click += (s, e) => { action(); if (fullScreen && !popup.Visible) view.Focus(); };
+            return b;
+        }
+
+        void ShowBar(int holdMs)
+        {
+            if (fsBar == null) CreateBar();
+            fsBarTitle.Text = Text;
+            fsBar.PerformLayout();
+            fsBar.Location = new Point(Math.Max(0, (ClientSize.Width - fsBar.PreferredSize.Width) / 2), 0);
+            fsBar.Visible = true;
+            fsBar.BringToFront();
+            fsBarHoldUntil = DateTime.Now.AddMilliseconds(holdMs);
+            fsBarTimer.Start();
+        }
+
+        void HideBar()
+        {
+            if (fsBar == null || !fsBar.Visible) return;
+            fsBar.Visible = false;
+            fsBarTimer.Stop();
+            view.Invalidate();
         }
 
         // ---------------------------------------------------------------- clipboard / cursor
