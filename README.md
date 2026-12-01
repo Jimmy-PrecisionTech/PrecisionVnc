@@ -1,4 +1,4 @@
-# PrecisionVnc
+<h1><img src="https://avatars.githubusercontent.com/u/362453885?s=96&v=4" width="50" align="center"> PrecisionVnc</h1>
 
 A small, dependency-free remote desktop viewer for Windows, written in C# / WinForms.
 It builds with the C# compiler that ships with Windows; no SDK or Visual Studio is needed.
