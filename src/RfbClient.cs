@@ -529,28 +529,21 @@ namespace PrecisionVnc
         int zlen, zpos;
         readonly int[] zpal = new int[128];
 
+        // Streaming: the decompressor pulls compressed bytes straight from the network as they arrive and
+        // tiles are decoded as soon as their data is unpacked, so decoding overlaps the download instead of
+        // waiting for the whole (possibly multi-megabyte) rectangle first.
         void DecodeZRLE(int x, int y, int w, int h)
         {
             int len = ReadS32();
             if (len < 0 || len > 64 * 1024 * 1024) throw new IOException("Invalid ZRLE data length.");
-            byte[] comp = ReadBytes(len);
             if (zin == null)
             {
                 zfeed = new ZlibFeed();
                 zin = new DeflateStream(zfeed, CompressionMode.Decompress, true);
             }
-            zfeed.Feed(comp);
-            var isw = System.Diagnostics.Stopwatch.StartNew();
+            zfeed.Begin(input, len);
             zlen = 0;
             zpos = 0;
-            while (true)
-            {
-                if (zout.Length - zlen < 32768) Array.Resize(ref zout, zout.Length * 2);
-                int n = zin.Read(zout, zlen, zout.Length - zlen);
-                if (n <= 0) break;
-                zlen += n;
-            }
-            StatInflateMs += isw.Elapsed.TotalMilliseconds;
 
             for (int ty = y; ty < y + h; ty += 64)
             {
@@ -558,11 +551,37 @@ namespace PrecisionVnc
                 for (int tx = x; tx < x + w; tx += 64)
                     DecodeZrleTile(tx, ty, Math.Min(64, x + w - tx), th);
             }
+
+            // Let the decompressor consume the rest of this rectangle's bytes (the server's sync-flush marker),
+            // so the shared zlib stream stays in step for the next rectangle.
+            var isw = System.Diagnostics.Stopwatch.StartNew();
+            while (zin.Read(zout, 0, zout.Length) > 0) { }
+            zfeed.Drain();
+            zlen = 0;
+            zpos = 0;
+            StatInflateMs += isw.Elapsed.TotalMilliseconds;
+        }
+
+        // Makes at least `need` decompressed bytes available at zout[zpos..zlen).
+        void ZFill(int need)
+        {
+            var isw = System.Diagnostics.Stopwatch.StartNew();
+            int have = zlen - zpos;
+            if (have > 0 && zpos > 0) Buffer.BlockCopy(zout, zpos, zout, 0, have);
+            zpos = 0;
+            zlen = have;
+            while (zlen < need)
+            {
+                int n = zin.Read(zout, zlen, zout.Length - zlen);
+                if (n <= 0) throw new IOException("ZRLE data ended unexpectedly.");
+                zlen += n;
+            }
+            StatInflateMs += isw.Elapsed.TotalMilliseconds;
         }
 
         int ZByte()
         {
-            if (zpos >= zlen) throw new IOException("ZRLE data ended unexpectedly.");
+            if (zpos >= zlen) ZFill(1);
             return zout[zpos++];
         }
 
@@ -571,12 +590,12 @@ namespace PrecisionVnc
             // ZRLE "CPIXEL": 3 bytes for 24-bit colour, 2 bytes for 16-bit colour.
             if (bpp == 2)
             {
-                if (zpos + 2 > zlen) throw new IOException("ZRLE data ended unexpectedly.");
+                if (zpos + 2 > zlen) ZFill(2);
                 int v = zout[zpos] | (zout[zpos + 1] << 8);
                 zpos += 2;
                 return rgb565[v];
             }
-            if (zpos + 3 > zlen) throw new IOException("ZRLE data ended unexpectedly.");
+            if (zpos + 3 > zlen) ZFill(3);
             int c = zout[zpos] | (zout[zpos + 1] << 8) | (zout[zpos + 2] << 16) | Opaque;
             zpos += 3;
             return c;
@@ -665,28 +684,46 @@ namespace PrecisionVnc
             }
         }
 
-        // Stream the DeflateStream reads from: hands out the bytes fed so far and reports
-        // "no more data" (0) when empty, so inflation pauses until the next rectangle.
-        // Skips the 2-byte zlib header at the start of the stream (DeflateStream wants raw deflate).
+        // Stream the DeflateStream reads from: reads the current rectangle's compressed bytes directly from
+        // the network (as they arrive) and reports "no more data" (0) at the end of the rectangle, so
+        // inflation pauses until the next one. Skips the 2-byte zlib header at the start of the connection's
+        // stream (DeflateStream wants raw deflate).
         class ZlibFeed : Stream
         {
-            byte[] data = new byte[0];
-            int pos;
+            Stream src;
+            int remaining;
             int headerLeft = 2;
 
-            public void Feed(byte[] d)
+            public void Begin(Stream source, int length)
             {
-                data = d;
-                pos = 0;
-                while (headerLeft > 0 && pos < data.Length) { pos++; headerLeft--; }
+                src = source;
+                remaining = length;
+                while (headerLeft > 0 && remaining > 0)
+                {
+                    if (src.ReadByte() < 0) throw new IOException("The server closed the connection.");
+                    remaining--;
+                    headerLeft--;
+                }
+            }
+
+            // Skips any bytes of the rectangle the decompressor did not ask for (normally none).
+            public void Drain()
+            {
+                byte[] tmp = new byte[4096];
+                while (remaining > 0)
+                {
+                    int n = src.Read(tmp, 0, Math.Min(tmp.Length, remaining));
+                    if (n <= 0) throw new IOException("The server closed the connection.");
+                    remaining -= n;
+                }
             }
 
             public override int Read(byte[] buffer, int offset, int count)
             {
-                int n = Math.Min(count, data.Length - pos);
-                if (n <= 0) return 0;
-                Buffer.BlockCopy(data, pos, buffer, offset, n);
-                pos += n;
+                if (remaining <= 0) return 0;
+                int n = src.Read(buffer, offset, Math.Min(count, remaining));
+                if (n <= 0) throw new IOException("The server closed the connection.");
+                remaining -= n;
                 return n;
             }
 
