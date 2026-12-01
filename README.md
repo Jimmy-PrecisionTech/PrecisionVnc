@@ -87,3 +87,10 @@ Settings live in `%APPDATA%\PrecisionVnc`: `connections.xml` (saved connections)
 | `src/AboutDialog.cs` | About window, version and company info |
 | `assets/` | Precision Tech icon and logo (embedded into the DLL by `build.bat`) |
 | `tools/make-icon.ps1` | Regenerates `assets/` from a logo PNG: `powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1 logo.png` |
+
+## License
+
+Copyright (c) 2026 Jimmy Björklund, [Precision Tech](https://precisiontech.se/).
+
+Released under the [MIT License](LICENSE). You may use, modify and distribute it, provided the copyright notice and license text are kept.
+The software is provided **as is, without warranty of any kind**; use it at your own risk.

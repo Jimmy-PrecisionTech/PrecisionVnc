@@ -1,3 +1,8 @@
+# PrecisionVnc - remote desktop viewer for Macs and VNC servers
+# Copyright (c) 2026 Jimmy Björklund, Precision Tech (https://precisiontech.se/)
+# SPDX-License-Identifier: MIT
+# Licensed under the MIT License, see the LICENSE file. Provided "AS IS", without warranty of any kind; use at your own risk.
+
 # Creates PrecisionVnc shortcuts (Start menu + desktop) pointing at this folder.
 # Run again if you move the folder.
 $dir = $PSScriptRoot

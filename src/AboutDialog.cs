@@ -1,3 +1,8 @@
+// PrecisionVnc - remote desktop viewer for Macs and VNC servers
+// Copyright (c) 2026 Jimmy Björklund, Precision Tech (https://precisiontech.se/)
+// SPDX-License-Identifier: MIT
+// Licensed under the MIT License, see the LICENSE file. Provided "AS IS", without warranty of any kind; use at your own risk.
+
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -8,7 +13,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("PrecisionVnc")]
 [assembly: AssemblyDescription("Remote desktop viewer for Macs and VNC servers")]
 [assembly: AssemblyCompany("Precision Tech")]
-[assembly: AssemblyCopyright("Copyright © Precision Tech")]
+[assembly: AssemblyCopyright("Copyright © 2026 Jimmy Björklund, Precision Tech. MIT License.")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 
@@ -64,7 +69,7 @@ namespace PrecisionVnc
             layout.Controls.Add(version, 1, 1);
 
             var desc = new Label();
-            desc.Text = "Remote desktop viewer for Macs (Screen Sharing)\nand standard VNC servers.\n\n© Precision Tech";
+            desc.Text = "Remote desktop viewer for Macs (Screen Sharing)\nand standard VNC servers.\n\n© 2026 Jimmy Björklund, Precision Tech\nMIT License. Provided as is, without warranty;\nuse at your own risk.";
             desc.AutoSize = true;
             desc.Margin = new Padding(3, 10, 3, 6);
             layout.Controls.Add(desc, 1, 2);

@@ -21,3 +21,7 @@ TIPS
 - VNC traffic is not encrypted. Use a VPN or SSH tunnel over untrusted networks.
 
 Requires Windows 10 or 11 (uses the built-in Windows PowerShell and .NET Framework 4.8).
+
+LICENSE
+Copyright (c) 2026 Jimmy Björklund, Precision Tech. Released under the MIT License (see LICENSE.txt).
+The software is provided "AS IS", without warranty of any kind. Use at your own risk.

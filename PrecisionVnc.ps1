@@ -1,3 +1,8 @@
+# PrecisionVnc - remote desktop viewer for Macs and VNC servers
+# Copyright (c) 2026 Jimmy Björklund, Precision Tech (https://precisiontech.se/)
+# SPDX-License-Identifier: MIT
+# Licensed under the MIT License, see the LICENSE file. Provided "AS IS", without warranty of any kind; use at your own risk.
+
 # Starts PrecisionVnc inside Windows PowerShell's (signed) .NET runtime, which
 # Smart App Control allows, instead of running an unsigned .exe.
 # Optional argument: server address, e.g.  .\PrecisionVnc.ps1 192.168.1.10:1

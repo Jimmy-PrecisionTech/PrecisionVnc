@@ -1,4 +1,8 @@
 @echo off
+rem PrecisionVnc - remote desktop viewer for Macs and VNC servers
+rem Copyright (c) 2026 Jimmy Björklund, Precision Tech (https://precisiontech.se/)
+rem SPDX-License-Identifier: MIT
+rem Licensed under the MIT License, see the LICENSE file. Provided "AS IS", without warranty of any kind; use at your own risk.
 rem Builds PrecisionVnc with the C# compiler included in Windows (.NET Framework 4.x).
 rem The program is built as a DLL and started through PowerShell (see PrecisionVnc.ps1),
 rem because Smart App Control blocks unsigned, self-built .exe files.

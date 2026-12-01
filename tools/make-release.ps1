@@ -1,3 +1,8 @@
+# PrecisionVnc - remote desktop viewer for Macs and VNC servers
+# Copyright (c) 2026 Jimmy Björklund, Precision Tech (https://precisiontech.se/)
+# SPDX-License-Identifier: MIT
+# Licensed under the MIT License, see the LICENSE file. Provided "AS IS", without warranty of any kind; use at your own risk.
+
 # Builds PrecisionVnc and packages dist\PrecisionVnc-<version>.zip
 # Usage: powershell -ExecutionPolicy Bypass -File tools\make-release.ps1
 $ErrorActionPreference = 'Stop'
@@ -20,6 +25,7 @@ Copy-Item "$root\bin\PrecisionVnc.dll" $stage
 Copy-Item "$root\PrecisionVnc.ps1" $stage
 Copy-Item "$root\PrecisionVnc.bat" $stage
 Copy-Item "$root\assets\PrecisionVnc.ico" $stage
+Copy-Item "$root\LICENSE" (Join-Path $stage 'LICENSE.txt')
 Copy-Item "$root\release\Create shortcuts.ps1" $stage
 Copy-Item "$root\release\Create shortcuts.bat" $stage
 $readme = [IO.File]::ReadAllText("$root\release\README.txt").Replace('{VERSION}', $version)

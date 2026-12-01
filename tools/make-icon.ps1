@@ -1,3 +1,8 @@
+# PrecisionVnc - remote desktop viewer for Macs and VNC servers
+# Copyright (c) 2026 Jimmy Björklund, Precision Tech (https://precisiontech.se/)
+# SPDX-License-Identifier: MIT
+# Licensed under the MIT License, see the LICENSE file. Provided "AS IS", without warranty of any kind; use at your own risk.
+
 # Creates assets\PrecisionVnc.ico (16-256 px) and assets\logo.png from a source logo PNG.
 # Usage: powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1 path\to\logo.png
 param([Parameter(Mandatory = $true)][string]$Source)
