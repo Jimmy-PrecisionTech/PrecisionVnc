@@ -128,6 +128,34 @@ namespace PrecisionVnc
                 scrollItems.Add(it);
             }
             items.Add(speed);
+
+            var log = Item("&Log Timing to File", ToggleTimingLog);
+            log.ToolTipText = "Records input, update and paint timings to %APPDATA%\\PrecisionVnc\\timing.log";
+            logItems.Add(log);
+            items.Add(log);
+        }
+
+        readonly List<ToolStripMenuItem> logItems = new List<ToolStripMenuItem>();
+
+        static string TimingLogPath { get { return System.IO.Path.Combine(ConnectionStore.SettingsDir, "timing.log"); } }
+
+        void ToggleTimingLog()
+        {
+            try
+            {
+                if (client.TimingLogEnabled) client.StopTimingLog();
+                else
+                {
+                    System.IO.Directory.CreateDirectory(ConnectionStore.SettingsDir);
+                    client.StartTimingLog(TimingLogPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Could not write the timing log.\n\n" + ex.Message, "PrecisionVnc");
+            }
+            foreach (var it in logItems) it.Checked = client.TimingLogEnabled;
+            view.Focus();
         }
 
         readonly List<ToolStripMenuItem> scrollItems = new List<ToolStripMenuItem>();
@@ -391,12 +419,15 @@ namespace PrecisionVnc
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            // settings.txt "timingLog=1" starts the timing log automatically for every connection.
+            if (AppSettings.GetInt("timingLog", 0) == 1 && !client.TimingLogEnabled) ToggleTimingLog();
             view.Focus();
             client.Start();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            client.StopTimingLog();
             client.Dispose();
             view.Cursor = Cursors.Default;
             if (remoteCursor != null) remoteCursor.Dispose();

@@ -84,6 +84,61 @@ namespace PrecisionVnc
         public event Action<Bitmap, Point> CursorShapeChanged;
         public event Action<Exception> Disconnected;
 
+        // ---------------------------------------------------------------- timing log (diagnostics)
+
+        // When enabled, writes one line per event (input sent, update requested, update received/decoded,
+        // painted) with a millisecond timestamp, so delays can be traced to the network, the server or this PC.
+        readonly object logLock = new object();
+        StreamWriter timingLog;
+        System.Diagnostics.Stopwatch logClock;
+        int lastLoggedMask = -1;
+
+        public bool TimingLogEnabled { get { return timingLog != null; } }
+
+        public void StartTimingLog(string path)
+        {
+            lock (logLock)
+            {
+                StopTimingLogLocked();
+                timingLog = new StreamWriter(path, false, Encoding.UTF8);
+                logClock = System.Diagnostics.Stopwatch.StartNew();
+                timingLog.WriteLine("# PrecisionVnc timing log " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  screen " + width + "x" + height + (bpp == 2 ? " 16-bit" : " 24-bit"));
+                timingLog.WriteLine("# time ms | event");
+            }
+        }
+
+        public void StopTimingLog() { lock (logLock) StopTimingLogLocked(); }
+
+        void StopTimingLogLocked()
+        {
+            if (timingLog == null) return;
+            try { timingLog.Flush(); timingLog.Dispose(); } catch { }
+            timingLog = null;
+        }
+
+        public void LogTiming(string text)
+        {
+            if (timingLog == null) return;
+            lock (logLock)
+            {
+                if (timingLog == null) return;
+                try { timingLog.WriteLine(logClock.Elapsed.TotalMilliseconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).PadLeft(9) + " | " + text); } catch { }
+            }
+        }
+
+        void LogSent(byte[] b)
+        {
+            if (timingLog == null || b.Length == 0) return;
+            switch (b[0])
+            {
+                case 3: LogTiming(b[1] == 1 ? "-> request (incremental)" : "-> request (FULL screen)"); break;
+                case 4: LogTiming("-> key " + (b[1] == 1 ? "down" : "up")); break; // never log which key: it would record passwords
+                case 5:
+                    if (b[1] != lastLoggedMask) { lastLoggedMask = b[1]; LogTiming("-> mouse buttons=" + b[1] + " at " + ((b[2] << 8) | b[3]) + "," + ((b[4] << 8) | b[5])); }
+                    break;
+                case 6: LogTiming("-> clipboard"); break;
+            }
+        }
         // ---------------------------------------------------------------- handshake
 
         public void Connect(string host, int port, string username, string password, bool shared)
@@ -312,6 +367,8 @@ namespace PrecisionVnc
             var sw = System.Diagnostics.Stopwatch.StartNew();
             ReadU8();
             int count = ReadU16();
+            long logBytes0 = StatBytesReceived;
+            LogTiming("<- update starts arriving (" + count + " rectangles)");
             // Ask for the next update right away, so the server prepares it while we decode and draw this one
             // (saves a network round trip plus our decode time per update).
             SendUpdateRequest(true);
@@ -367,6 +424,9 @@ namespace PrecisionVnc
             }
             StatUpdates++;
             StatUpdateMs += sw.Elapsed.TotalMilliseconds;
+            if (timingLog != null)
+                LogTiming("<- update decoded: " + (dirty.IsEmpty ? "no change" : dirty.Width + "x" + dirty.Height + " at " + dirty.X + "," + dirty.Y) +
+                    ", " + ((StatBytesReceived - logBytes0) / 1024) + " KB, receive+decode " + sw.Elapsed.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " ms");
             if (!dirty.IsEmpty && FramebufferUpdated != null) FramebufferUpdated(dirty);
             // Always request again after the update too: some servers (macOS Screen Sharing) may ignore the
             // early request above if it arrives while they are still sending, which would freeze the screen.
@@ -384,6 +444,7 @@ namespace PrecisionVnc
             if (closing) return;
             if (unchecked(Environment.TickCount - lastUpdateTicks) > 1500)
             {
+                LogTiming("   (safety net: no update for 1.5 s, asking again)");
                 Send(UpdateRequestBytes(true));
                 lastUpdateTicks = Environment.TickCount; // at most one extra request per interval
             }
@@ -825,6 +886,7 @@ namespace PrecisionVnc
 
         void SendRaw(byte[] b)
         {
+            LogSent(b);
             lock (sendLock) net.Write(b, 0, b.Length);
         }
 

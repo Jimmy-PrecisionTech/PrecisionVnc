@@ -63,6 +63,7 @@ namespace PrecisionVnc
 
         public void InvalidateFb(Rectangle r)
         {
+            if (client.TimingLogEnabled) client.LogTiming("   window notified of update " + r.Width + "x" + r.Height);
             if (!scaled) { Invalidate(r); return; }
             Rectangle d = DestRect;
             double sx = (double)d.Width / client.Width, sy = (double)d.Height / client.Height;
@@ -79,6 +80,14 @@ namespace PrecisionVnc
         }
 
         protected override void OnPaint(PaintEventArgs e)
+        {
+            if (!client.TimingLogEnabled) { PaintFramebuffer(e); return; }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            PaintFramebuffer(e);
+            client.LogTiming("   painted " + e.ClipRectangle.Width + "x" + e.ClipRectangle.Height + " in " + sw.Elapsed.TotalMilliseconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms");
+        }
+
+        void PaintFramebuffer(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Rectangle d = DestRect;
